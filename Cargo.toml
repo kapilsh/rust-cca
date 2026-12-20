@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/cca-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+rust-version = "1.85"
+
+[workspace.dependencies]
+parking_lot = "0.12"
