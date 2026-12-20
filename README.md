@@ -13,6 +13,14 @@ snapshots, trace history and error messages.
 
 ## Architecture of `cca-core`
 
+- `allocator::CachingAllocator`: all devices (`NativeCachingAllocator`).
+  Owns the sharded pointer-to-block map, history annotations and the cache
+  of IPC handles opened from other processes.
+- `device::DeviceAllocator`: one device (`DeviceCachingAllocator`). The
+  public methods take the device lock and gather a context first.
+  `device::state::DeviceState` holds the state under the lock. Its methods
+  are split by topic: `alloc`, `free`, `release`, `pools`, `checkpoint`,
+  `snapshot`, `address`, and `invariants` (a full consistency check for tests).
 - `block`: blocks live in a generational arena and are addressed by
   `BlockId`, not by pointer. A block records which free set it is in
   (`Membership`), so changing a sort key while the block is in a set is
@@ -27,6 +35,27 @@ snapshots, trace history and error messages.
 - `hooks`: calls into the framework: current stream, free-memory callbacks,
   profiler reports.
 
+The device lock is a non-reentrant `parking_lot::Mutex`. Wherever the C++
+code releases its recursive mutex, this code does the same with
+`MutexGuard::unlocked`: around cudaMalloc with `release_lock_on_cudamalloc`,
+around user pool allocators, and around free-memory callbacks.
+
 ## Testing
 
-`cargo test` runs the unit tests.
+`cargo test` runs unit tests and behaviour tests on the simulated
+backend.
+
+## C++ behaviour kept on purpose
+
+The port reproduces the C++ allocator's behaviour, including these oddities:
+
+- Splitting a block at the start of a segment moves the allocation into a
+  new head block, which does not inherit `context_when_segment_allocated`.
+  Merges keep it only when the merged block precedes the destination.
+- `PrivatePool::cudaMalloc_count` goes up by one per expandable-segment
+  allocation and down by one per unmap. For pools that use expandable
+  segments it does not count segments, so such pools may never be deleted.
+- `SNAPSHOT` trace entries record device 0 and the null stream.
+- The order in which one `process_events` call completes frees on different
+  streams, and in which freeable private pools are released, follows a hash
+  map in C++. Here it is deterministic (ordered by stream / pool id).

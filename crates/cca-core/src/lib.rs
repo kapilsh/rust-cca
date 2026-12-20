@@ -8,20 +8,21 @@
 //! provides a simulated one.
 //!
 //! Layout:
+//! - [`allocator::CachingAllocator`]: all devices, pointer lookup, IPC
+//! - [`device::DeviceAllocator`]: the per-device caching allocator
 //! - [`block`], [`pool`]: blocks and the free-block sets
 //! - [`expandable`]: expandable segments (virtual memory)
 //! - [`capture`]: CUDA graph capture tracking
 //! - [`stats`], [`snapshot`], [`trace`]: statistics, snapshots, history
 //! - [`config`], [`sizing`]: settings and size rounding
 
-// The allocator, which uses the crate-private parts, is not here yet.
-#![allow(dead_code, unused_imports, unused_macros)]
-
+pub mod allocator;
 pub mod backend;
 pub mod block;
 pub mod capture;
 pub mod config;
 pub mod constants;
+pub mod device;
 pub mod error;
 pub mod events;
 pub mod expandable;
@@ -36,4 +37,5 @@ pub mod testing;
 pub mod trace;
 pub mod types;
 
+pub use allocator::CachingAllocator;
 pub use error::{AllocError, BackendError, Result};
