@@ -667,3 +667,42 @@ impl Hooks for MockHooks {
 pub fn config() -> Arc<AllocatorConfig> {
     Arc::new(AllocatorConfig::new(AllocatorSettings::default()))
 }
+
+/// Everything a test needs, wired together.
+pub struct Harness {
+    pub backend: Arc<MockBackend>,
+    pub hooks: Arc<MockHooks>,
+    pub config: Arc<AllocatorConfig>,
+    pub allocator: crate::allocator::CachingAllocator,
+}
+
+impl Harness {
+    pub fn new(devices: usize, capacity: usize) -> Self {
+        Self::with_config(devices, capacity, |_| {})
+    }
+
+    pub fn with_config(devices: usize, capacity: usize, f: impl FnOnce(&mut AllocatorSettings)) -> Self {
+        let backend = MockBackend::new(devices, capacity);
+        let hooks = MockHooks::new();
+        let config = config();
+        config.update(f);
+        let allocator =
+            crate::allocator::CachingAllocator::new(backend.clone(), hooks.clone(), config.clone()).expect("allocator");
+        allocator.init(devices).expect("init");
+        Harness { backend, hooks, config, allocator }
+    }
+
+    /// Checks allocator invariants and that the backend agrees on reserved
+    /// memory.
+    pub fn check(&self) {
+        if let Err(e) = self.allocator.check_invariants() {
+            panic!("invariant violated: {e}");
+        }
+        for d in 0..self.allocator.device_count() {
+            let d = d as DeviceIndex;
+            let stats = self.allocator.device_stats(d).unwrap();
+            let reserved = crate::stats::DeviceStats::aggregate(&stats.reserved_bytes).current as usize;
+            assert_eq!(reserved, self.backend.used(d), "reserved bytes vs device usage on device {d}");
+        }
+    }
+}
