@@ -10,6 +10,7 @@ snapshots, trace history and error messages.
 | crate      | what it is |
 |------------|------------|
 | `cca-core` | The allocator, independent of CUDA. Every device operation goes through the `Backend` trait. Includes a simulated backend (`testing`). |
+| `cca-cuda` | The CUDA `Backend`, on the driver API only (`libcuda.so.1` and, if present, NVML, both loaded with `dlopen`). |
 
 ## Architecture of `cca-core`
 
@@ -40,6 +41,16 @@ code releases its recursive mutex, this code does the same with
 `MutexGuard::unlocked`: around cudaMalloc with `release_lock_on_cudamalloc`,
 around user pool allocators, and around free-memory callbacks.
 
+## The CUDA backend (`cca-cuda`)
+
+Entry points are resolved with `cuGetProcAddress_v2` for the CUDA 12.0 ABI,
+like PyTorch's `c10::cuda::DriverAPI`. Every device call runs with the
+device's primary context pushed (the context the CUDA runtime uses), so
+memory is shared with the rest of the process. An embedder can bind entry
+points to its own driver table (`Driver::bind`, `cca_bind_driver_entry`):
+the PyTorch shim binds those it shares with `c10::cuda::DriverAPI`, so tests
+that inject driver faults through that table reach this allocator too.
+
 ## Testing
 
 - `cargo test` runs unit tests, behaviour tests and the **differential
@@ -54,6 +65,9 @@ around user pool allocators, and around free-memory callbacks.
   ```
   python tools/golden/gen_golden.py --out crates/cca-core/tests/golden
   ```
+
+- `crates/cca-cuda/tests/gpu.rs` runs the allocator on a real GPU (it
+  skips without one), including cross-process IPC.
 
 ## C++ behaviour kept on purpose
 
