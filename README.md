@@ -62,13 +62,26 @@ Python contexts (`GatheredContext`) are opaque host pointers, which the
 library hands back exactly once. Callbacks never unwind into Rust. The shim
 parks a C++ exception and rethrows it once the call returns.
 
-The shim is `c10/cuda/RustCachingAllocator.cpp` on the fork branch
-`rust-cca-allocator`. Build PyTorch with `USE_RUST_CCA=1`: CMake runs cargo
-on the checkout in `RUST_CCA_DIR` (default: `../rust-cca` next to the
-PyTorch checkout) and links `libcca_capi.a` into `libc10_cuda`. The Rust
-allocator then becomes the default CUDA allocator, reporting the name
-`native`. `PYTORCH_CUDA_RUST_ALLOCATOR=0` selects the C++ allocator in the
-same build, for comparison.
+The shim lives here, in `pytorch/`, to keep PyTorch's own diff small:
+
+- `RustCachingAllocator.cpp` implements PyTorch's `CUDAAllocator` over the C
+  interface.
+- `RustCachingAllocator.h` is what `CUDACachingAllocator.cpp` calls.
+- `rust-cca.cmake` adds both, and the Rust library, to `libc10_cuda`.
+
+Build PyTorch with `USE_RUST_CCA=1`. Its CMake includes `rust-cca.cmake` from
+the checkout in `RUST_CCA_DIR` (default: `../rust-cca` next to the PyTorch
+checkout). The Rust allocator then becomes the default CUDA allocator,
+reporting the name `native`. `PYTORCH_CUDA_RUST_ALLOCATOR=0` selects the C++
+allocator in the same build, for comparison.
+
+The shim is compiled against PyTorch's internal `CUDAAllocator` class, which
+changes without notice. It is known to work with PyTorch
+`d0a416365ba3d84c2ec8e29e2d543a8ea752fbb1` plus the fork branch
+`rust-cca-slim`. When moving to a newer PyTorch, check
+`c10/cuda/CUDACachingAllocator.h` for changes, rerun the suites below, and
+update this commit. PyTorch's CI does not build this code. Format it with
+PyTorch's `.clang-format`.
 
 ## Testing
 
