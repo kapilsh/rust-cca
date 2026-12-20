@@ -42,8 +42,18 @@ around user pool allocators, and around free-memory callbacks.
 
 ## Testing
 
-`cargo test` runs unit tests and behaviour tests on the simulated
-backend.
+- `cargo test` runs unit tests, behaviour tests and the **differential
+  tests** (`crates/cca-core/tests/golden.rs`).
+- `tools/golden/gen_golden.py` runs seeded random scenarios through
+  PyTorch's native allocator on a GPU. After every operation it records the
+  full statistics and snapshot, and at the end the trace history. The Rust
+  test replays each scenario on the simulated backend, which returns the
+  device addresses recorded from the real run, and requires exactly the same
+  results. Regenerate with:
+
+  ```
+  python tools/golden/gen_golden.py --out crates/cca-core/tests/golden
+  ```
 
 ## C++ behaviour kept on purpose
 
@@ -58,4 +68,5 @@ The port reproduces the C++ allocator's behaviour, including these oddities:
 - `SNAPSHOT` trace entries record device 0 and the null stream.
 - The order in which one `process_events` call completes frees on different
   streams, and in which freeable private pools are released, follows a hash
-  map in C++. Here it is deterministic (ordered by stream / pool id).
+  map in C++. Here it is deterministic (ordered by stream / pool id). The
+  differential tests compare those runs of trace entries as sets.
