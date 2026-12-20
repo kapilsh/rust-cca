@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/cca-core", "crates/cca-cuda"]
+members = ["crates/cca-core", "crates/cca-cuda", "crates/cca-capi"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,7 +10,15 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 cca-core = { path = "crates/cca-core" }
+cca-cuda = { path = "crates/cca-cuda" }
 parking_lot = "0.12"
 libloading = "0.8"
 libc = "0.2"
 proptest = "1"
+
+[profile.release]
+# The allocator hot path crosses all three crates.
+lto = "fat"
+codegen-units = 1
+debug = 1
+panic = "unwind"

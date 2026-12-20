@@ -11,6 +11,7 @@ snapshots, trace history and error messages.
 |------------|------------|
 | `cca-core` | The allocator, independent of CUDA. Every device operation goes through the `Backend` trait. Includes a simulated backend (`testing`). |
 | `cca-cuda` | The CUDA `Backend`, on the driver API only (`libcuda.so.1` and, if present, NVML, both loaded with `dlopen`). |
+| `cca-capi` | A C interface (`include/cca.h`) over `cca-core` + `cca-cuda`, built as a static library for the PyTorch shim. |
 
 ## Architecture of `cca-core`
 
@@ -51,6 +52,24 @@ points to its own driver table (`Driver::bind`, `cca_bind_driver_entry`):
 the PyTorch shim binds those it shares with `c10::cuda::DriverAPI`, so tests
 that inject driver faults through that table reach this allocator too.
 
+## Embedding in PyTorch
+
+The C interface keeps PyTorch the owner of everything outside the
+allocator. Through the `cca_host` callbacks it supplies streams, free-memory
+callbacks, profiler reports, logging (c10 `LOG`) and every setting, read
+from `CUDAAllocatorConfig`, so `PYTORCH_CUDA_ALLOC_CONF` keeps one parser.
+Python contexts (`GatheredContext`) are opaque host pointers, which the
+library hands back exactly once. Callbacks never unwind into Rust. The shim
+parks a C++ exception and rethrows it once the call returns.
+
+The shim is `c10/cuda/RustCachingAllocator.cpp` on the fork branch
+`rust-cca-allocator`. Build PyTorch with `USE_RUST_CCA=1`: CMake runs cargo
+on the checkout in `RUST_CCA_DIR` (default: `../rust-cca` next to the
+PyTorch checkout) and links `libcca_capi.a` into `libc10_cuda`. The Rust
+allocator then becomes the default CUDA allocator, reporting the name
+`native`. `PYTORCH_CUDA_RUST_ALLOCATOR=0` selects the C++ allocator in the
+same build, for comparison.
+
 ## Testing
 
 - `cargo test` runs unit tests, behaviour tests and the **differential
@@ -68,6 +87,10 @@ that inject driver faults through that table reach this allocator too.
 
 - `crates/cca-cuda/tests/gpu.rs` runs the allocator on a real GPU (it
   skips without one), including cross-process IPC.
+- `crates/cca-capi/tests` check the C header's struct layouts against a C
+  compiler and drive the C interface over the simulated backend.
+- In PyTorch, run the CUDA test suites against both allocators of a
+  `USE_RUST_CCA=1` build: unset and `PYTORCH_CUDA_RUST_ALLOCATOR=0`.
 
 ## C++ behaviour kept on purpose
 

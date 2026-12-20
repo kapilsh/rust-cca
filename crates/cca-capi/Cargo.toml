@@ -1,0 +1,15 @@
+[package]
+name = "cca-capi"
+description = "C interface to rust-cca, for embedding in PyTorch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+cca-core.workspace = true
+cca-cuda.workspace = true
+libc.workspace = true
