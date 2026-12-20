@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/cca-core"]
+members = ["crates/cca-core", "crates/cca-cuda"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,5 +9,8 @@ license = "BSD-3-Clause"
 rust-version = "1.85"
 
 [workspace.dependencies]
+cca-core = { path = "crates/cca-core" }
 parking_lot = "0.12"
+libloading = "0.8"
+libc = "0.2"
 proptest = "1"

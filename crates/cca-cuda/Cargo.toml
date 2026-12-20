@@ -1,0 +1,12 @@
+[package]
+name = "cca-cuda"
+description = "CUDA driver backend for cca-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cca-core.workspace = true
+libloading.workspace = true
+libc.workspace = true
